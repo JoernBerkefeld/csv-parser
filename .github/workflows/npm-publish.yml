@@ -58,7 +58,8 @@ jobs:
                   node <<'NODE'
                   const assert = require('node:assert/strict');
                   const { execFileSync } = require('node:child_process');
-                  const [pack] = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--no-workspaces'], { encoding: 'utf8' }));
+                  // npm 12 returns an object keyed by package name, older versions an array.
+                  const [pack] = Object.values(JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--no-workspaces'], { encoding: 'utf8' })));
                   const expected = ['CHANGELOG.md', 'LICENSE', 'README.md', 'bin/csv-parser', 'index.d.ts', 'index.js', 'package.json'];
                   assert.deepEqual(pack.files.map(file => file.path).sort(), expected.sort(), 'Unexpected or missing published files');
                   NODE

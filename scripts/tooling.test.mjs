@@ -226,6 +226,10 @@ const missingVersion = () => ({
 });
 const visibleVersion = (version) => ({ status: 0, stdout: JSON.stringify(version) });
 
+// The two formats of `npm pack --json`.
+const npm11Output = (entry) => [entry];
+const npm12Output = (entry) => ({ [entry.name]: entry });
+
 test('npm publish normalization retains the CLI without metadata autocorrections', async () => {
     assert.ok(process.env.npm_execpath, 'Run tooling tests through npm test');
     const npmRequire = createRequire(process.env.npm_execpath);
@@ -257,12 +261,13 @@ test('release inventory guard matches the real pack manifest and rejects drift',
         [process.env.npm_execpath, 'pack', '--dry-run', '--json', '--no-workspaces'],
         { cwd: new URL('../', import.meta.url), encoding: 'utf8' },
     );
-    const [pack] = JSON.parse(manifest);
+    // npm 12 returns an object keyed by package name, older versions an array.
+    const [pack] = Object.values(JSON.parse(manifest));
     const inventorySource = publishWorkflow
         .split('            - name: Check package contents\n', 2)[1]
         .split("                  node <<'NODE'\n", 2)[1]
         .split('\n                  NODE', 1)[0];
-    const checkInventory = (files) =>
+    const checkInventory = (files, npmOutput = npm11Output) =>
         runInNewContext(inventorySource, {
             require: (specifier) => {
                 if (specifier === 'node:assert/strict') return assert;
@@ -274,12 +279,13 @@ test('release inventory guard matches the real pack manifest and rejects drift',
                             [...arguments_],
                             ['pack', '--dry-run', '--json', '--no-workspaces'],
                         );
-                        return JSON.stringify([{ ...pack, files }]);
+                        return JSON.stringify(npmOutput({ ...pack, files }));
                     },
                 };
             },
         });
     assert.doesNotThrow(() => checkInventory(pack.files));
+    assert.doesNotThrow(() => checkInventory(pack.files, npm12Output));
     assert.throws(
         () => checkInventory(pack.files.filter((file) => file.path !== 'CHANGELOG.md')),
         /Unexpected or missing published files/,

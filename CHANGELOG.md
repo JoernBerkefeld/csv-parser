@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.0.1] — 2027-01-01
+
+### Fixed
+
+- The release workflow's package contents check and its test now read the output
+  of `npm pack --json` from npm 12 as well as from older npm versions. The parser,
+  CLI and type declarations are unchanged.
+
 ## [5.0.0] — 2026-10-29
 
 ### Breaking Changes
